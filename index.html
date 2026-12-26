@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Angle Park</title>
+<!-- Results: the web address of the teacher's Google Sheet script goes in content="". Empty means nothing is ever sent. -->
+<meta name="results" content="https://script.google.com/macros/s/AKfycbzc6c4b-HIvz3jxTL9ntytwA3vVk3OnZVKaJrWYG-Nbbi3fSZ7QC3qowoYhWHldXP3o/exec">
 <style>
 :root{--vh:1vh;--ride:clamp(104px,calc(23*var(--vh)),240px);--bg:#e4ebe9;--card:#fff;--ink:#15211f;--mut:#50605d;--line:#c1ccc9;--steel:#263235;--head:#0c4a45;--blue:#1b5cab;--bluebg:#dbe8f7;--yel:#f0b90b;--yelbg:#fdf0c4;--grn:#177a41;--grnbg:#d9f0e2;--red:#c03325;--redbg:#fbe1dd;--disp:Bahnschrift,"DIN Alternate","Roboto Condensed","Arial Narrow",system-ui,sans-serif}
 *{box-sizing:border-box}
@@ -236,6 +238,13 @@ tr.weak td{background:#fdf0c4}
 @media(max-width:860px){.talk #lunder p{padding:7px 12px;font-size:15px}.talk #lunder p b{display:inline}}
 @media(min-width:520px) and (max-width:860px){.talk .board>svg{max-height:31vh}.talk .chat{gap:7px;margin-top:0}.talk .side{gap:7px}.talk .raeh>svg{width:38px;height:38px}.talk .cards:not(.two,.three){grid-template-columns:1fr 1fr;gap:7px}.talk .cards .solo,.talk .cards:not(.two,.three) .ns:nth-child(odd){grid-column:1/-1}}
 @media(max-width:860px){.talk #lunder.after{display:none}}@media(min-width:520px) and (max-width:860px){.talk .raeh small{display:none}}
+
+.nickc{background:var(--card);border-radius:12px;padding:22px 24px;max-width:560px;margin:0 auto}
+.nickc label{display:block;font-weight:650;margin:16px 0 6px}
+.nickc input{width:100%;max-width:320px;min-height:48px;border:2px solid var(--line);border-radius:8px;padding:6px 12px;font-size:18px;background:#fff}
+.nickc .hint{margin:6px 0 0;font-size:15px}
+.nickc .err{margin:6px 0 0;font-weight:650;min-height:1.4em}
+.as{margin:0;font-size:15px}.setup .as{grid-column:1/-1}
 
 </style>
 </head>
@@ -1244,7 +1253,7 @@ const pool = job => { const done = k => S.st[job.id - job.i + k], l = job.boss.m
 
 /* ---------- saved state ---------- */
 const KEY = 'angle-park-1', COL = ['#b4501a', '#1b5cab', '#7a3a96', '#0d6f6a'];
-const fresh = () => ({ st: JOBS.map(() => 0), crews: 2, mode: 'co', names: ['Crew A', 'Crew B', 'Crew C', 'Crew D'], team: 0, pts: [0, 0, 0, 0], boss: {}, run: [0, 0, 0, 0], turn: 0, log: {}, mute: false, set: false, teach: true, seen: {}, lv: 3 });
+const fresh = () => ({ st: JOBS.map(() => 0), crews: $('meta[name="results"]')?.content ? 1 : 2, mode: 'co', names: ['Crew A', 'Crew B', 'Crew C', 'Crew D'], team: 0, pts: [0, 0, 0, 0], boss: {}, run: [0, 0, 0, 0], turn: 0, log: {}, mute: false, set: false, teach: true, seen: {}, lv: 3 });
 let S = fresh(), OLD = null;
 try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && Array.isArray(o.st) && o.st.length === JOBS.length) { OLD = o; S = { ...S, ...o }; } } catch { }
 if (OLD && OLD.lv !== 3) { S.seen = {}; S.lv = 3; }                              // the lessons changed, so show them again
@@ -1616,9 +1625,44 @@ function fly(job, k, n) {
 const top_ = () => `<header class="top"><h1>Angle Park</h1><div class="score">${score()}</div><button class="ib" data-mute aria-pressed="${S.mute}">${S.mute ? 'Sound off' : 'Sound on'}</button><button class="ib" data-coach>Teacher</button></header>`;
 const dots = (n, i) => `<div class="dots" role="img" aria-label="Question ${i + 1} of ${n}">${Array.from({ length: n }, (_, k) => `<i class="${k < i ? 'on' : k === i ? 'now' : ''}"></i>`).join('')}</div>`;
 
+/* ---------- results for the teacher's Google Sheet (only if the page has an address for it) ---------- */
+const SEND = ($('meta[name="results"]')?.content || '').trim(), OUT = 'angle-park-out';
+let Q = [], sending = false, logWas = {}, named = null; try { Q = JSON.parse(localStorage.getItem(OUT)) || []; } catch { }
+const keepQ = () => { Q = Q.slice(-80); try { localStorage.setItem(OUT, JSON.stringify(Q)); } catch { } };
+const tag = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), v => 'abcdefghijklmnopqrstuvwxyz234567'[v & 31]).join('');
+const nickOf = v => v.replace(/[^\p{L}\p{N} _-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 20);
+function sumUp(log, was = {}) {
+  let first = 0, of = 0; const miss = {}, help = [];
+  for (const [k, l] of Object.entries(log)) {
+    const o = was[k] || { n: 0, first: 0, miss: {} }; of += l.n - o.n; first += l.first - o.first; if ((l.help || 0) > (o.help || 0)) help.push(SK[k] || k);
+    for (const [m, v] of Object.entries(l.miss)) { const z = v - (o.miss[m] || 0); if (z > 0) miss[m] = (miss[m] || 0) + z; }
+  }
+  return { first, of, slips: Object.entries(miss).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k, v]) => `${cap(MISS[k] || k)} (${v})`).join('; ') || 'None', help: help.join('; ') || 'None' };
+}
+const message = part => { S.dev ||= tag(); S.seq = (S.seq || 0) + 1; save(); return { game: 'angle-park', id: `${S.dev}-${S.seq}`, key: S.dev, who: S.nick || 'Test', at: Date.now(), part, ...sumUp(S.log, logWas), built: S.st.filter(Boolean).length, total: JOBS.length, points: total(), crews: S.crews, all: sumUp(S.log) }; };
+async function push(m) { const ac = new AbortController(), t = setTimeout(() => ac.abort(), 25000); try { return await (await fetch(SEND, { method: 'POST', body: JSON.stringify(m), keepalive: true, signal: ac.signal })).json(); } finally { clearTimeout(t); } }
+function post(part) { if (!SEND || !S.nick) return; Q.push(message(part)); keepQ(); pump(); }
+async function pump() { // oldest first; whatever doesn't get through stays in the queue and is tried again
+  if (!SEND || sending || !Q.length) return sent(); sending = true; sent();
+  try { while (Q.length) { const m = Q[0], r = await push(m); if (!r.ok && r.why !== 'bad') break; Q = Q.filter(z => z.id !== m.id); keepQ(); } } catch { }
+  sending = false; sent();
+}
+function sent() { const e = $('#sent'); if (e) e.textContent = !SEND || !S.nick ? '' : sending ? 'Sending your results…' : Q.length ? 'Your results haven’t sent yet. The game will keep trying.' : e.dataset.done || ''; }
+if (SEND) { addEventListener('online', pump); setInterval(() => Q.length && pump(), 60000); }
+const whoami = () => new Promise(res => {
+  named = res; app.innerHTML = `${top_()}<main><section class="nickc"><h2>Who’s playing?</h2><p>After each part, your teacher gets your results: what you got right, what you missed and where Rae helped.</p><label for="nick">Your nickname</label><input id="nick" maxlength="20" autocomplete="off" value="${esc(S.nick || '')}"><p class="hint">Not your full name. Pick one your teacher will know is you.</p><p class="err" id="nerr" role="status"></p><p class="row"><button class="btn go" data-nick="go">Start</button><button class="btn quiet" data-nick="no">Play without sending</button></p></section></main>`; window.scrollTo(0, 0); $('#nick').focus();
+});
+function setNick(v) {
+  if (v === 'change') { leave(); busy++; cur = null; return whoami().then(home); }
+  if (v === 'no') { S.nick = ''; S.quiet = true; } else { const n = nickOf($('#nick').value); if (!/[\p{L}\p{N}]/u.test(n)) return $('#nerr').textContent = 'Type a nickname first.'; S.nick = n; S.quiet = false; }
+  save(); const f = named; named = null; f?.();
+}
+
 async function run(job) {
   leave(); const me = ++busy; if (S.turn >= S.crews) S.turn = 0; S.set = true;
   try {
+    if (SEND && job.id != null && !S.nick && !S.quiet) { await whoami(); if (me !== busy) return; }
+    logWas = structuredClone(S.log);
     if (job.boss) return await fight(job, me);
     if (job.id != null && LESSON[job.id] && S.teach && !S.seen[job.id] && !S.st[job.id]) { await teach(job); if (me !== busy) return; }
     let clean = true; minis = []; aids = 0; mid = 0; const qs = job.mix ? [job.q[0], ...E.shuf(job.q.slice(1))] : job.q, n = qs.length, h = job.h || job.d; frame(esc(job.n) + (h ? `: ${h.toLowerCase()}` : ''), `${job.id != null ? `<button class="btn sm quiet askr" data-rae="${job.id}" aria-label="Ask Rae">${RAE}<span>Ask Rae</span></button>` : ''}${dots(n, 0)}`);
@@ -1630,7 +1674,7 @@ async function run(job) {
 function finish(job, s) {
   const was = S.st[job.id]; S.st[job.id] = Math.max(was, s); save(); sfx.win(); const nx = nextJob(job), a = job.a, parts = built(a), of = a.jobs.length, open = whole(a), B = bossOf(a), all = S.st.every(Boolean);
   const w = PLAN.findIndex(p => p.j.includes(job.id)), P = PLAN[w], stop = !was && P.j.every(i => S.st[i]), foe = open && !job.boss, re = stop && P.again && foe, n = job.boss ? 0 : aids;
-  app.innerHTML = `${top_()}<main><div class="done">${scene(job.a, job.i)}<div class="in"><div><h2>${all ? 'The whole park is open.' : open ? `${a.name} is open.` : job.boss ? `${job.n} is scrap.` : `${job.n} built.`}</h2><p>${open ? 'Every part is built and the boss is beaten. Riders are on.' : parts === of ? `Every part is built. Beat ${B.n} to open the ${a.name.toLowerCase()}.` : job.boss ? `Build the other ${of - parts} ${of - parts === 1 ? 'part' : 'parts'} to open the ${a.name.toLowerCase()}.` : `${parts} of ${of} parts of the ${a.name.toLowerCase()} built${s === 2 ? '. Every answer was right first go' : ''}.`}${n ? n < job.q.length ? ` You built ${job.q.length - n} ${job.q.length - n === 1 ? 'piece' : 'pieces'} yourselves, and worked through ${n} with Rae.` : ' You worked through every piece with Rae.' : ''}</p>${stop ? `<p class="stop"><b>That’s lesson ${w + 1} built.</b> ${re ? 'Fight the boss again, then do' : 'Now do'} ${P.t} in your notes.</p>` : ''}</div>${foe ? `<button class="btn ${re ? 'go' : ''}" data-job="${B.id}">Boss rematch</button>` : ''}${stop ? `<button class="btn ${re ? '' : 'go'}" data-home>Back to the park</button>` : ''}${nx ? `<button class="btn ${stop ? '' : 'go'}" data-job="${nx.id}">${nx.boss ? 'Boss' : 'Next'}: ${nx.n}</button>` : ''}${stop ? '' : `<button class="btn ${nx ? '' : 'go'}" data-home>Back to the park</button>`}</div></div></main>`; still(); $('.done .go').focus(); window.scrollTo(0, 0);
+  app.innerHTML = `${top_()}<main><div class="done">${scene(job.a, job.i)}<div class="in"><div><h2>${all ? 'The whole park is open.' : open ? `${a.name} is open.` : job.boss ? `${job.n} is scrap.` : `${job.n} built.`}</h2><p>${open ? 'Every part is built and the boss is beaten. Riders are on.' : parts === of ? `Every part is built. Beat ${B.n} to open the ${a.name.toLowerCase()}.` : job.boss ? `Build the other ${of - parts} ${of - parts === 1 ? 'part' : 'parts'} to open the ${a.name.toLowerCase()}.` : `${parts} of ${of} parts of the ${a.name.toLowerCase()} built${s === 2 ? '. Every answer was right first go' : ''}.`}${n ? n < job.q.length ? ` You built ${job.q.length - n} ${job.q.length - n === 1 ? 'piece' : 'pieces'} yourselves, and worked through ${n} with Rae.` : ' You worked through every piece with Rae.' : ''}</p>${stop ? `<p class="stop"><b>That’s lesson ${w + 1} built.</b> ${re ? 'Fight the boss again, then do' : 'Now do'} ${P.t} in your notes.</p>` : ''}${SEND && S.nick ? '<p id="sent" class="as" role="status" data-done="Your results have been sent to your teacher."></p>' : ''}</div>${foe ? `<button class="btn ${re ? 'go' : ''}" data-job="${B.id}">Boss rematch</button>` : ''}${stop ? `<button class="btn ${re ? '' : 'go'}" data-home>Back to the park</button>` : ''}${nx ? `<button class="btn ${stop ? '' : 'go'}" data-job="${nx.id}">${nx.boss ? 'Boss' : 'Next'}: ${nx.n}</button>` : ''}${stop ? '' : `<button class="btn ${nx ? '' : 'go'}" data-home>Back to the park</button>`}</div></div></main>`; still(); $('.done .go').focus(); window.scrollTo(0, 0); post(job.boss ? `${a.name} boss` : job.n);
 }
 const bossOf = a => inArea(a).at(-1);
 const nextJob = after => { const o = PLAN.flatMap(p => p.j), a = after?.a, B = a && bossOf(a); if (a && a.jobs.length === built(a) && !S.st[B.id]) return B; const k = after ? o.indexOf(after.id) + 1 : 0; return [...o.slice(k), ...o].map(i => JOBS[i]).find(j => !S.st[j.id] && ready(j)); };
@@ -1659,7 +1703,7 @@ function scene(a, fresh = -1, now = -1, over = '') {
 }
 function home() {
   leave(); busy++; cur = null; const nx = nextJob();
-  app.innerHTML = `${top_()}<main><p class="lead">${S.teach ? 'Rae the engineer teaches each idea first. Then your crews use it to build three rides. Everyone needs pen and paper.' : 'Answer angle questions to build three rides. Beat the boss to open each one.'}</p><section class="setup" aria-label="Crews"><fieldset><legend>Crews sharing this screen</legend><div class="seg">${[1, 2, 3, 4].map(n => `<button data-crews="${n}" aria-pressed="${S.crews === n}">${n}</button>`).join('')}</div></fieldset>${S.crews > 1 ? `<fieldset><legend>Play</legend><div class="seg"><button data-mode="co" aria-pressed="${S.mode === 'co'}">Together<small>One score. Pass each question along.</small></button><button data-mode="vs" aria-pressed="${S.mode === 'vs'}">Against each other<small>Separate scores. Miss, and they steal.</small></button></div></fieldset>` : '<p style="margin:0">One score, no turns.</p>'}${nx ? `<button class="btn go" data-job="${nx.id}">${S.st.some(Boolean) ? 'Next' : 'Start'}: ${nx.n}</button>` : '<b>Every ride is open.</b>'}${S.crews > 1 ? `<div class="names">${Array.from({ length: S.crews }, (_, i) => `<input data-name="${i}" maxlength="14" value="${esc(S.names[i])}" aria-label="Name of crew ${i + 1}" style="--c:${COL[i]}">`).join('')}</div>` : ''}</section>
+  app.innerHTML = `${top_()}<main><p class="lead">${S.teach ? 'Rae the engineer teaches each idea first. Then your crews use it to build three rides. Everyone needs pen and paper.' : 'Answer angle questions to build three rides. Beat the boss to open each one.'}</p><section class="setup" aria-label="Crews"><fieldset><legend>Crews sharing this screen</legend><div class="seg">${[1, 2, 3, 4].map(n => `<button data-crews="${n}" aria-pressed="${S.crews === n}">${n}</button>`).join('')}</div></fieldset>${S.crews > 1 ? `<fieldset><legend>Play</legend><div class="seg"><button data-mode="co" aria-pressed="${S.mode === 'co'}">Together<small>One score. Pass each question along.</small></button><button data-mode="vs" aria-pressed="${S.mode === 'vs'}">Against each other<small>Separate scores. Miss, and they steal.</small></button></div></fieldset>` : '<p style="margin:0">One score, no turns.</p>'}${nx ? `<button class="btn go" data-job="${nx.id}">${S.st.some(Boolean) ? 'Next' : 'Start'}: ${nx.n}</button>` : '<b>Every ride is open.</b>'}${SEND && (S.nick || S.quiet) ? `<p class="as">${S.nick ? `Playing as <b>${esc(S.nick)}</b>. Your teacher gets your results after each part.` : 'Your results aren’t being sent to your teacher.'} <button class="btn sm quiet" data-nick="change">Change</button> <span id="sent"></span></p>` : ''}${S.crews > 1 ? `<div class="names">${Array.from({ length: S.crews }, (_, i) => `<input data-name="${i}" maxlength="14" value="${esc(S.names[i])}" aria-label="Name of crew ${i + 1}" style="--c:${COL[i]}">`).join('')}</div>` : ''}</section>
   <div class="areas">${AREAS.map(a => `<section class="area">${scene(a)}<div class="in"><h2>${a.name}<span>${a.about}</span></h2><div class="jobs">${JOBS.filter(j => j.a === a).map(j => `<button class="job d${S.st[j.id]} ${j.boss ? 'boss' : ''} ${j === nx ? 'next' : ''}" data-job="${j.id}" ${ready(j) ? '' : 'disabled'}><i></i><span><b>${j.n}</b><small>${!j.boss ? j.d : !ready(j) ? `Boss: build ${OPEN - built(a)} more ${OPEN - built(a) === 1 ? 'part' : 'parts'} first` : S.boss[a.id] ? `Boss: ${S.boss[a.id].hp} of 8 left` : 'Boss'}</small></span><span class="sr">${['not built', 'built', 'built, all right first go'][S.st[j.id]]}</span></button>`).join('')}</div></div></section>`).join('')}</div>
   ${mine().length ? `<section class="own"><h2>Your teacher’s questions</h2><button class="btn go" data-mine>Start (${mine().length})</button></section>` : ''}</main>`; still();
 }
@@ -1747,6 +1791,7 @@ function coach() {
   <section><h2>Teaching a class with it</h2><p>Start with the game, then give out the notes. Rae teaches each idea, the crews build with it, and the notes are for writing up and practice. Every job is open, so you can start anywhere.</p><div class="tw"><table><tr><th>Lesson</th><th>In the game</th><th>Then in the notes</th><th>Homework</th></tr>
   ${PLAN.map((p, i) => `<tr><td>${i + 1}. ${p.n}</td><td>${p.g}</td><td>${p.t}</td><td>${p.h || ''}</td></tr>`).join('')}</table></div><p style="margin-top:10px">Each lesson should fit in about an hour, but no class has timed it yet. Set the Reasoning exercises (5.1.4, 5.2.4 and 5.3.4) with the game closed and in full sentences. Rae explains the same ideas, so she’d give them away.</p></section>
   <section><h2>What to teach next</h2>${rows.length ? `<p>${weak ? `${weak.help ? 'Needs the most help' : 'Most slips so far'}: <b>${weak.n.toLowerCase()}</b>. They ${slips(weak)}.` : 'No slips so far.'}</p><div class="tw"><table><tr><th>Skill</th><th>Right first go</th><th>Usual slip</th><th>Rae built it</th></tr>${rows.map(r => `<tr class="${r.help ? 'weak' : ''}"><td>${r.n}</td><td>${r.l.first} of ${r.l.n}</td><td>${slips(r)}</td><td>${r.help || ''}</td></tr>`).join('')}</table></div>${rows.some(r => r.help) ? '<p style="margin-top:10px">Where Rae built a piece, the crew had missed it twice. She talked it through with them, but teach those again first.</p>' : ''}<p style="margin-top:10px"><button class="btn sm" data-copy>Copy this as text</button> <span id="copied" role="status"></span></p>` : '<p>This fills in as crews play.</p>'}</section>
+  ${SEND ? `<section><h2>Results sheet</h2><p>This copy sends each student’s results to your Google Sheet after every part.${Q.length ? ` Waiting to send: ${Q.length}.` : ''}</p><p class="row"><button class="btn sm" data-testrow>Send a test row</button><span id="tsent" role="status"></span></p></section>` : ''}
   <section><h2>Rae’s lessons</h2><p class="row"><span>Teach before each new job:</span><button class="btn sm" data-teach aria-pressed="${S.teach}">${S.teach ? 'On' : 'Off'}</button><button class="btn sm quiet" data-again>Show every lesson again</button></p><p>Open any lesson to look through it or teach from it:</p>${AREAS.map(a => `<p class="row"><b class="ln3">${a.name}</b>${JOBS.filter(j => j.a === a && LESSON[j.id]).map(j => `<button class="btn sm quiet" data-les="${j.id}">${j.n}</button>`).join('')}</p>`).join('')}<p style="margin-top:14px">If a crew misses the same piece twice, Rae builds it, then talks that one idea through with them. You can open any talk here:</p>${AREAS.map(a => `<p class="row"><b class="ln3">${a.name}</b>${SEE.map((z, i) => JOBS[z[1]].a === a ? `<button class="btn sm quiet" data-talk="${i}">${z[2] || SK[z[0]]}</button>` : '').join('')}</p>`).join('')}</section>
   <section><h2>Question bank</h2><p>These appear in the Explain it jobs and in boss fights. Your own set gets its own button on the park screen.</p><div id="qs">${bank().map((b, i) => `<div class="q ${b.off ? 'off' : ''}"><p>${esc(b.q || ownName(b))}<small>${{ coaster: 'Coaster', flume: 'Log flume', wheel: 'Big wheel', mine: 'Your own set' }[b.where]}</small></p><button class="btn sm quiet" data-try="${i}">Try</button><button class="btn sm quiet" data-off="${i}">${b.off ? 'Turn on' : 'Turn off'}</button><button class="btn sm quiet" data-edit="${i}">Edit</button></div>`).join('')}</div>
   <p class="row" style="margin-top:12px"><button class="btn sm go" data-edit="new">Add a question</button><button class="btn sm" data-copyfile>Save a copy of the game with these questions</button>${S.bank ? '<button class="btn sm quiet" data-bank0>Undo all my changes</button>' : ''}</p><div id="form"></div></section>
@@ -1787,6 +1832,8 @@ app.addEventListener('click', ev => {
   if (d.no !== undefined) return emit({ no: 1 });
   if (d.more !== undefined) return cur?.more?.();
   if (d.job !== undefined) return run(JOBS[+d.job]);
+  if (d.nick !== undefined) return setNick(d.nick);
+  if (d.testrow !== undefined) { const o = $('#tsent'); o.textContent = 'Sending…'; logWas = {}; return push(message('Test')).then(r => o.textContent = r.ok ? 'It worked. Look in the “Every part” tab of your sheet.' : 'The sheet answered, but didn’t save it.', () => o.textContent = 'It didn’t arrive. Check your internet and the sheet’s address.'); }
   if (d.rae !== undefined) return peek(JOBS[+d.rae], 'notes');
   if (d.les !== undefined) return peek(JOBS[+d.les], 'look');
   if (d.talk !== undefined) { const [j, k] = sample(+d.talk); return peek(j, 'chat', k); }
@@ -1818,12 +1865,14 @@ app.addEventListener('change', ev => {
 });
 document.addEventListener('keydown', ev => {
   if (les) return lessonKey(ev);
+  if (ev.target.id === 'nick' && ev.key === 'Enter' && !ev.isComposing) { ev.preventDefault(); return setNick('go'); }
   if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.target.closest?.('input,select,textarea')) return;
   const h = ev.target.closest?.('[data-tap]'); if (h && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); return emit({ tap: h.dataset.tap }); }
   if (ev.key === 'PageDown') { const b = $('#tools [data-go]:not(:disabled)'); if (b && !$('#tools .step')) { ev.preventDefault(); b.click(); } return; }
   if (!typed) return; if (/^\d$/.test(ev.key)) press(ev.key); else if (ev.key === 'Backspace') { ev.preventDefault(); press('del'); } else if (ev.key === 'Enter' && !ev.target.closest?.('button')) { ev.preventDefault(); press('ok'); } else if (ev.key === 'Enter' && ev.target.closest('[data-k]') && typed.v) { ev.preventDefault(); press('ok'); }
 });
 home();
+pump();
 
 }
 </script>
