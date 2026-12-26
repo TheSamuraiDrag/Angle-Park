@@ -1650,8 +1650,9 @@ async function pump() { // oldest first; whatever doesn't get through stays in t
 function sent() { const e = $('#sent'); if (e) e.textContent = !SEND || !S.nick ? '' : sending ? 'Sending your results…' : Q.length ? 'Your results haven’t sent yet. The game will keep trying.' : e.dataset.done || ''; }
 if (SEND) { addEventListener('online', pump); setInterval(() => Q.length && pump(), 60000); }
 const whoami = () => new Promise(res => {
-  named = res; app.innerHTML = `${top_()}<main><section class="nickc"><h2>Who’s playing?</h2><p>After each part, your teacher gets your results: what you got right, what you missed and where Rae helped.</p><label for="nick">Your nickname</label><input id="nick" maxlength="20" autocomplete="off" value="${esc(S.nick || '')}"><p class="hint">Not your full name. Pick one your teacher will know is you.</p><p class="err" id="nerr" role="status"></p><p class="row"><button class="btn go" data-nick="go">Start</button><button class="btn quiet" data-nick="no">Play without sending</button></p></section></main>`; window.scrollTo(0, 0); $('#nick').focus();
+  named = res; app.innerHTML = `${top_()}<main><section class="nickc"><h2>Who’s playing?</h2><p>After each part, your teacher gets your results: what you got right, what you missed and where Rae helped.</p><label for="nick">Your nickname</label><input id="nick" maxlength="20" autocomplete="off" value="${esc(S.nick || '')}"><p class="hint">Not your full name. Pick one your teacher will know is you.</p><p class="err" id="nerr" role="status"></p><p class="row"><button class="btn go" data-nick="go">Continue</button><button class="btn quiet" data-nick="no">Play without sending</button></p></section></main>`; window.scrollTo(0, 0); $('#nick').focus();
 });
+const enter = () => { if (SEND && !S.nick && !S.quiet) { leave(); busy++; cur = null; whoami().then(home); } else home(); }; // ask as soon as the game opens
 function setNick(v) {
   if (v === 'change') { leave(); busy++; cur = null; return whoami().then(home); }
   if (v === 'no') { S.nick = ''; S.quiet = true; } else { const n = nickOf($('#nick').value); if (!/[\p{L}\p{N}]/u.test(n)) return $('#nerr').textContent = 'Type a nickname first.'; S.nick = n; S.quiet = false; }
@@ -1856,7 +1857,7 @@ app.addEventListener('click', ev => {
   if (d.copy !== undefined) { const tx = 'Angle Park\n' + report().map(r => `${r.n}: ${r.l.first} of ${r.l.n} right first go. Slips: ${slips(r)}${r.help ? `. Rae built it ${r.help} ${r.help === 1 ? 'time' : 'times'}` : ''}`).join('\n'); return navigator.clipboard?.writeText(tx).then(() => $('#copied').textContent = 'Copied.', () => $('#copied').textContent = 'Your browser blocked copying. Select the table instead.'); }
   if (d.copyfile !== undefined) { const js = `{"v":${Date.now()},"q":[\n${bank().map(b => JSON.stringify(b).replace(/</g, '\\u003c')).join(',\n')}\n]}`, i = FILE.indexOf('id="bank">') + 10, z = FILE.indexOf('</' + 'script>', i), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([FILE.slice(0, i) + '\n' + js + '\n' + FILE.slice(z)], { type: 'text/html' })); a.download = 'Angle Park.html'; a.click(); return; }
   if (d.load !== undefined) { const o = E.unpack($('#code').value, JOBS.length); if (!o) return $('#cerr').textContent = 'That code doesn’t match. Check it for a wrong letter.'; S.st = o.st; S.team = o.xp; S.pts = [0, 0, 0, 0]; S.boss = {}; S.run = [0, 0, 0, 0]; save(); return home(); }
-  if (d.reset !== undefined || d.group !== undefined) { const w = d.group !== undefined ? 'group' : 'reset'; if (armed !== w) { armed = w; t.textContent = w === 'group' ? 'Press again to clear the park' : 'Press again to clear it all'; return; } const k = { bank: S.bank, bankOf: S.bankOf, ...(w === 'group' ? { mute: S.mute, teach: S.teach, crews: S.crews, mode: S.mode } : {}) }; S = { ...fresh(), ...k }; if (!k.bank) delete S.bank; save(); return home(); }
+  if (d.reset !== undefined || d.group !== undefined) { const w = d.group !== undefined ? 'group' : 'reset'; if (armed !== w) { armed = w; t.textContent = w === 'group' ? 'Press again to clear the park' : 'Press again to clear it all'; return; } const k = { bank: S.bank, bankOf: S.bankOf, ...(w === 'group' ? { mute: S.mute, teach: S.teach, crews: S.crews, mode: S.mode } : {}) }; S = { ...fresh(), ...k }; if (!k.bank) delete S.bank; save(); return enter(); }
 });
 app.addEventListener('change', ev => {
   const t = ev.target; if (t.matches('.ck input')) $('#tools [data-go]').disabled = !$$('.ck input').every(i => i.checked);
@@ -1871,7 +1872,7 @@ document.addEventListener('keydown', ev => {
   if (ev.key === 'PageDown') { const b = $('#tools [data-go]:not(:disabled)'); if (b && !$('#tools .step')) { ev.preventDefault(); b.click(); } return; }
   if (!typed) return; if (/^\d$/.test(ev.key)) press(ev.key); else if (ev.key === 'Backspace') { ev.preventDefault(); press('del'); } else if (ev.key === 'Enter' && !ev.target.closest?.('button')) { ev.preventDefault(); press('ok'); } else if (ev.key === 'Enter' && ev.target.closest('[data-k]') && typed.v) { ev.preventDefault(); press('ok'); }
 });
-home();
+enter();
 pump();
 
 }
